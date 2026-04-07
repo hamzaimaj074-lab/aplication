@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hamza / Oussama - PFA Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #ddd; padding-bottom: 20px; }
+
+        #status-indicator { font-weight: bold; padding: 10px 25px; border-radius: 25px; display: inline-block; font-size: 1rem; transition: 0.3s; }
+        .online { background-color: #d4edda; color: #155724; }
+        .offline { background-color: #f8d7da; color: #721c24; border: 2px solid #dc3545; animation: blinker 1s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0.4; } }
+
+        .cards-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-bottom: 40px; }
+        .card { background: white; border-radius: 12px; padding: 20px; width: 240px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); text-align: center; transition: 0.3s; }
+        .stale-card { background-color: #fff5f5; border: 1px solid #ffc1c1; }
+        .value { font-size: 3rem; font-weight: bold; margin: 15px 0; }
+        .temp-text { color: #e74c3c; }
+        .hum-text { color: #3498db; }
+
+        .charts-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; max-width: 1200px; margin: 0 auto; }
+        .chart-box { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); flex: 1; min-width: 400px; }
+        footer { text-align: center; margin-top: 40px; color: #888; border-top: 1px solid #eee; padding: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Hamza / Oussama - IoT System</h1>
+        <div id="status-indicator" class="online">INITIALIZING...</div>
+    </div>
+
+    <div class="cards-container">
+        <div class="card" id="temp-card">
+            <h3>Temperature</h3>
+            <div class="value temp-text" id="temp-val">--°C</div>
+            <div id="temp-time">Waiting...</div>
+        </div>
+        <div class="card" id="hum-card">
+            <h3>Humidity</h3>
+            <div class="value hum-text" id="hum-val">--%</div>
+            <div id="hum-time">Waiting...</div>
+        </div>
+    </div>
+
+    <div class="charts-container">
+        <div class="chart-box"><canvas id="tempChart"></canvas></div>
+        <div class="chart-box"><canvas id="humChart"></canvas></div>
+    </div>
+
+    <footer>EHEI Oujda | Industrial Engineering 2026</footer>
+
+    <script>
+        const tempChart = new Chart(document.getElementById('tempChart'), {
+            type: 'line',
+            data: { labels: [], datasets: [{ label: 'Temp (°C)', borderColor: '#e74c3c', data: [], fill: true, backgroundColor: 'rgba(231,76,60,0.1)', tension: 0.4 }] }
+        });
+        const humChart = new Chart(document.getElementById('humChart'), {
+            type: 'line',
+            data: { labels: [], datasets: [{ label: 'Hum (%)', borderColor: '#3498db', data: [], fill: true, backgroundColor: 'rgba(52,152,219,0.1)', tension: 0.4 }] }
+        });
+
+        async function updateDashboard() {
+            try {
+                const response = await fetch('/get_latest_data/');
+                const data = await response.json();
+                const statusBox = document.getElementById('status-indicator');
+
+                if (data.status === 'stale') {
+                    // DISCONNECTED STATE
+                    statusBox.innerText = "⚠️ SENSOR DISCONNECTED";
+                    statusBox.className = "offline";
+                    document.getElementById('temp-card').classList.add('stale-card');
+                    document.getElementById('hum-card').classList.add('stale-card');
+                } else {
+                    // LIVE STATE
+                    statusBox.innerText = "● LIVE DATA";
+                    statusBox.className = "online";
+                    document.getElementById('temp-card').classList.remove('stale-card');
+                    document.getElementById('hum-card').classList.remove('stale-card');
+
+                    document.getElementById('temp-val').innerText = data.temp + "°C";
+                    document.getElementById('hum-val').innerText = data.hum + "%";
+                    document.getElementById('temp-time').innerText = "Last: " + data.time;
+                    document.getElementById('hum-time').innerText = "Last: " + data.time;
+
+                    // Update Charts
+                    if (tempChart.data.labels.length > 15) {
+                        tempChart.data.labels.shift(); tempChart.data.datasets[0].data.shift();
+                        humChart.data.labels.shift(); humChart.data.datasets[0].data.shift();
+                    }
+                    if (tempChart.data.labels[tempChart.data.labels.length-1] !== data.time) {
+                        tempChart.data.labels.push(data.time);
+                        tempChart.data.datasets[0].data.push(data.temp);
+                        humChart.data.labels.push(data.time);
+                        humChart.data.datasets[0].data.push(data.hum);
+                        tempChart.update(); humChart.update();
+                    }
+                }
+            } catch (e) { console.log("Connection Error"); }
+        }
+        setInterval(updateDashboard, 2000);
+    </script>
+</body>
+</html>
